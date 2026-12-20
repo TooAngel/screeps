@@ -99,13 +99,14 @@ Room.prototype.destroyStructureRoad = function(structure) {
 /**
  * buildSpawnRampartPosition
  *
- * @param {object} room
- * @param {object} costMatrix
- * @param {object} spawn
- * @param {number} x
- * @param {number} y
+ * @param {object} opts
+ * @param {object} opts.room
+ * @param {object} opts.costMatrix
+ * @param {object} opts.spawn
+ * @param {number} opts.x
+ * @param {number} opts.y
  */
-function buildSpawnRampartPosition(room, costMatrix, spawn, x, y) {
+function buildSpawnRampartPosition({room, costMatrix, spawn, x, y}) {
   if (spawn.pos.x + x < 0 || spawn.pos.y + y < 0 || spawn.pos.x + x >= 50 || spawn.pos.y + y >= 50) {
     return;
   }
@@ -129,7 +130,7 @@ Room.prototype.buildRampartsAroundSpawns = function() {
     for (const spawn of spawns) {
       for (let x = -1; x < 2; x++) {
         for (let y = -1; y < 2; y++) {
-          buildSpawnRampartPosition(this, costMatrixBase, spawn, x, y);
+          buildSpawnRampartPosition({room: this, costMatrix: costMatrixBase, spawn, x, y});
         }
       }
     }
