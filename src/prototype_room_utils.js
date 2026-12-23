@@ -42,7 +42,7 @@ Room.prototype.nearestRoomName = function(roomsNames, limit) {
  */
 Room.prototype.findPropertyFilter = function(findTarget, property, properties, opts = {}) {
   const {filter, timeSpan = 0, inverse = false} = opts;
-  const cache = this._findPropertyFilterCacheOne(findTarget, property, properties, timeSpan, inverse);
+  const cache = this._findPropertyFilterCacheOne({findTarget, property, properties, timeSpan, inverse});
   if (cache.resolveTime !== Game.time) {
     this._findPropertyFilterResolveOutdatedCacheOne(cache);
   }
@@ -66,7 +66,7 @@ Room.prototype._findPropertyFilterCacheTwo = function(findTarget, property, time
   return localFindCache[key];
 };
 
-Room.prototype._findPropertyFilterCacheOne = function(findTarget, property, properties, timeSpan, inverse) {
+Room.prototype._findPropertyFilterCacheOne = function({findTarget, property, properties, timeSpan, inverse}) {
   const key = `${this.name} ${findTarget} ${property} ${properties} ${inverse}`;
   if (!localFindCache[key] || localFindCache[key].time < Game.time + timeSpan) {
     const cacheTwoItem = this._findPropertyFilterCacheTwo(findTarget, property, timeSpan);
