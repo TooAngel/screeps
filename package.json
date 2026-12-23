@@ -160,7 +160,20 @@
           }
         }
       ]
-    }
+    },
+    "overrides": [
+      {
+        "files": [
+          "src/**/*.js"
+        ],
+        "rules": {
+          "max-lines-per-function": [
+            "error",
+            60
+          ]
+        }
+      }
+    ]
   },
   "allowScripts": {
     "@screeps/driver": true,
