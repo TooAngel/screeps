@@ -61,7 +61,6 @@ function stringToParts(stringParts) {
  * @param {object} options - Additional options
  * @param {string} [options.targetId] - Target ID
  * @param {string} [options.targetRoom] - Target room (defaults to this room name)
- * @param {number} [options.level] - Creep level
  * @param {string} [options.base] - Base room
  * @return {object} The creep memory object
  */
@@ -72,7 +71,6 @@ Room.prototype.creepMem = function(role, options = {}) {
       targetRoom: options.targetRoom || this.name,
       targetId: options.targetId,
     },
-    level: options.level,
     base: options.base,
     time: Game.time,
   };
@@ -245,24 +243,27 @@ Room.prototype.inRoom = function(creepMemory, amount = 1) {
  *
  * @param  {string} role                the role of the creeps to spawn.
  * @param  {number} [amount]            the amount of creeps asked for (1).
- * @param  {string} [targetId]          the id of targeted object by creeps (null).
- * @param  {string} [targetRoom]        the targeted room name (base)
- * @param  {number} [level]             the level of creeps. required by some functions.
- * @param  {string} [base]              the room which will spawn creep
- * @param  {object} [additionalMemory]  add this object to creep memory
+ * @param  {object} [opts]              options object
+ * @param  {string} [opts.targetId]     the id of targeted object by creeps (null).
+ * @param  {string} [opts.targetRoom]   the targeted room name (base)
+ * @param  {string} [opts.base]         the room which will spawn creep
+ * @param  {object} [opts.additionalMemory]  role specific values, merged into the creep memory
  * @return {number|boolean}             if the spawn is not allow, it will return false.
  */
-Room.prototype.checkRoleToSpawn = function(role, amount, targetId, targetRoom, level, base, additionalMemory = {}) {
-  const creepMemory = this.creepMem(role, {targetId, targetRoom, level, base});
-  Object.assign(creepMemory, additionalMemory);
+Room.prototype.checkRoleToSpawn = function(role, amount = 1, opts = {}) {
+  const {targetId, targetRoom, base, additionalMemory} = opts;
+  const effectiveBase = base || this.name;
+  const creepMemory = this.creepMem(role, {targetId, targetRoom, base: effectiveBase});
+  if (additionalMemory) {
+    Object.assign(creepMemory, additionalMemory);
+  }
   if (this.inQueue(creepMemory) || this.inRoom(creepMemory, amount)) {
     return false;
   }
 
-  base = base || this.name;
-  if (targetRoom !== base) {
+  if (targetRoom !== effectiveBase) {
     try {
-      const baseStatus = Game.map.getRoomStatus(base);
+      const baseStatus = Game.map.getRoomStatus(effectiveBase);
       const targetStatus = Game.map.getRoomStatus(targetRoom);
       if (typeof targetStatus !== 'undefined' && baseStatus !== 'undefined') {
         if (targetStatus.status !== baseStatus.status) {
@@ -635,7 +636,7 @@ Room.prototype.checkAndSpawnSourcer = function() {
     const sourcers = this.findSameSourcer(source);
     if (sourcers.length === 0) {
       //      this.log(source.id);
-      this.checkRoleToSpawn('sourcer', 1, source.id, this.name);
+      this.checkRoleToSpawn('sourcer', 1, {targetId: source.id, targetRoom: this.name});
     }
   }
 };

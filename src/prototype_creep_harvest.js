@@ -33,7 +33,7 @@ Creep.prototype.spawnCarry = function() {
     const baseRoom = Game.rooms[this.memory.base];
     if (baseRoom.hasSpawnCapacity()) {
       if (!baseRoom.inQueue(creepMemory)) {
-        baseRoom.checkRoleToSpawn('carry', 0, this.memory.routing.targetId, this.memory.routing.targetRoom, carrySettings);
+        baseRoom.checkRoleToSpawn('carry', 0, {targetId: this.memory.routing.targetId, targetRoom: this.memory.routing.targetRoom});
       }
     }
   }

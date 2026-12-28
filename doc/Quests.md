@@ -36,6 +36,21 @@ Quests can be:
 
 If necessary the `Quester` creep will watch the progress and needs to stay alive.
 
+## Flow of a quest
+
+1. A player applies via terminal transfer, see [API](API.md).
+2. The quest gets the closest known room without owner and reservation, at most
+   `config.quests.maxDistanceToPlayer` rooms away from the player and
+   `config.quests.maxDistanceToOrigin` rooms away from our room. Without such a
+   room there is no response and no quest.
+3. The room, the type and the end of the quest are sent to the player and a
+   `quester` is spawned. It finds its quest by `creep.memory.questId`.
+4. After the end the `quester` has `config.quests.timeToJudge` ticks to check
+   the result. `buildcs` is won when the room has no construction sites and at
+   least 3 roads.
+5. If the quest is won the reputation is increased by 100 and the player gets a
+   message.
+
 Next level:
 To introduce the bidirectional collaboration a Quest will send, to give
 a Quest back to our AI. After that both sides are able to send Quests to each other.

@@ -116,7 +116,7 @@ function getAttackAction(player) {
       level: 0,
       execute: (roomPair) => {
         const origin = Game.rooms[roomPair.myRoomName];
-        origin.checkRoleToSpawn('autoattackmelee', 1, undefined, roomPair.theirRoomName);
+        origin.checkRoleToSpawn('autoattackmelee', 1, {targetRoom: roomPair.theirRoomName});
       },
     },
     {

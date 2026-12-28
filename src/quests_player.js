@@ -7,15 +7,15 @@ const {debugLog} = require('./logging');
  * @return {bool}
  */
 function checkAppliedQuestForAcceptance(transaction) {
+  let response;
   try {
-    const response = JSON.parse(transaction.description);
-    if (!response) {
-      debugLog('quests', `No JSON.parse response: ${transaction.description}`);
-    }
-    if (!response.type) {
-      debugLog('quests', `No type: ${JSON.stringify(response)}`);
-    }
-    if (response.type !== 'quest') {
+    response = JSON.parse(transaction.description);
+  } catch (e) {
+    // Most transactions are no quests and have an arbitrary description
+    return false;
+  }
+  try {
+    if (!response || response.type !== 'quest') {
       debugLog('quests', `Wrong type: ${JSON.stringify(response)}`);
       return false;
     }
@@ -61,7 +61,9 @@ function haveActiveQuest() {
     delete global.data.activeQuest;
     return false;
   }
-  if (global.data.activeQuest.quest.end < Game.time) {
+  // Only the accept message contains the end of the quest, the sign does not
+  const {accept, quest} = global.data.activeQuest;
+  if ((accept || quest).end < Game.time) {
     delete global.data.activeQuest;
     return false;
   }

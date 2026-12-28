@@ -426,7 +426,7 @@ Creep.prototype.respawnMe = function() {
   const spawn = {
     role: this.memory.role,
     heal: this.memory.heal,
-    level: this.memory.level,
+    questId: this.memory.questId,
     routing: routing,
   };
   Game.rooms[this.memory.base].memory.queue.push(spawn);

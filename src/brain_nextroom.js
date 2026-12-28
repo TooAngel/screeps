@@ -133,13 +133,13 @@ function claimRoom(possibleRooms) {
   // TODO selected the closest, highest energy, highest spawn idle room to spawn the claimer
   const room = Game.rooms[selectedMyRoom];
   const selectedRoomData = global.data.rooms[selectedRoomName];
-  room.checkRoleToSpawn('claimer', 1, selectedRoomData.controllerId, selectedRoomName);
+  room.checkRoleToSpawn('claimer', 1, {targetId: selectedRoomData.controllerId, targetRoom: selectedRoomName});
   for (const myRoomName of possibleMyRooms) {
     const myRoom = Game.rooms[myRoomName];
     if (!myRoom.isStruggling()) {
       continue;
     }
-    myRoom.checkRoleToSpawn('nextroomer', 1, selectedRoomData.controllerId, selectedRoomName);
+    myRoom.checkRoleToSpawn('nextroomer', 1, {targetId: selectedRoomData.controllerId, targetRoom: selectedRoomName});
   }
 }
 

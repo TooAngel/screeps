@@ -170,6 +170,10 @@
           "max-lines-per-function": [
             "error",
             60
+          ],
+          "max-params": [
+            "error",
+            4
           ]
         }
       }

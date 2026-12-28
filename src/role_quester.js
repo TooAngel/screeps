@@ -1,6 +1,6 @@
 'use strict';
 
-const {initPlayer, addToReputation} = require('./diplomacy');
+const {addToReputation} = require('./diplomacy');
 const {debugLog} = require('./logging');
 
 /*
@@ -15,13 +15,12 @@ roles.quester.settings = {
 
 roles.quester.questLost = function(creep, quest, reason, value) {
   creep.log(`Quest lost cs: ${value} ${JSON.stringify(quest)}`);
-  delete Memory.quests[creep.memory.level];
+  delete Memory.quests[creep.memory.questId];
   creep.suicide();
 };
 
 roles.quester.questWon = function(creep, quest) {
   const name = quest.player.name;
-  initPlayer(name);
   debugLog('diplomacy', `Quest won ${JSON.stringify(quest)}`);
   addToReputation(name, 100);
 
@@ -31,8 +30,11 @@ roles.quester.questWon = function(creep, quest) {
     id: quest.id,
     result: 'won',
   };
-  creep.room.terminal.send(RESOURCE_ENERGY, 100, quest.player.room, JSON.stringify(response));
-  delete Memory.quests[creep.memory.level];
+  const origin = Game.rooms[quest.origin];
+  if (origin && origin.terminal) {
+    origin.terminal.send(RESOURCE_ENERGY, 100, quest.player.room, JSON.stringify(response));
+  }
+  delete Memory.quests[creep.memory.questId];
   creep.suicide();
 };
 
@@ -64,9 +66,9 @@ roles.quester.handleBuildConstructionSite = function(creep, quest) {
 roles.quester.action = function(creep) {
   creep.setNextSpawn();
   creep.spawnReplacement();
-  const quest = Memory.quests[creep.memory.level];
+  const quest = Memory.quests[creep.memory.questId];
   if (!quest) {
-    creep.log(`Quest ${creep.memory.level} not found, suiciding`);
+    creep.log(`Quest ${creep.memory.questId} not found, suiciding`);
     creep.suicide();
     return;
   }

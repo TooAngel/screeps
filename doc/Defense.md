@@ -2,7 +2,7 @@
 
 This document describes how the TooAngel bot handles attacks, defends rooms, and recovers from spawn loss.
 
-> **Code Location**: Primary logic in `src/prototype_room_my.js`
+> **Code Location**: Primary logic in `src/prototype_room_my.js`, towers and nukes in `src/prototype_room_defense.js`
 
 ## Attack Detection
 
@@ -24,33 +24,38 @@ Room.prototype.isUnderAttack = function() {
 
 ### 1. Tower Defense
 - Towers automatically attack hostile creeps
-- Priority: hostile creeps > heal own creeps > repair structures
-- Location: `Room.prototype.handleTower()` in `prototype_room_my.js`
+- Priority: hostile creeps > heal own creeps (`config.tower.healMyCreeps`) > repair structures (from RCL 4, `config.tower.repairStructures`)
+- Location: `Room.prototype.handleTower()` in `prototype_room_defense.js`
 
 ### 2. Safe Mode Activation
-- Triggered when `attackTimer > 100` and enemies present
-- Also triggered during `isRampingUp()` state with hostiles
-- Location: `Room.prototype.checkForSafeMode()`
+- Triggered when `attackTimer > 100` and creeps of a hostile player are present (`checkForSafeMode()`). Invaders, Source Keepers and friends don't trigger it
+- Triggered during `isRampingUp()` state with any hostiles, including Invaders (`handleReviveRoom()`)
+- Triggered when a nuke lands in less than 100 ticks (`handleNukeAttack()`)
 
 ### 3. Defender Spawning
 When `attackTimer > 15`:
 - Every 250 ticks, spawns a defender
 - `attackTimer <= 300`: spawns `defendranged`
 - `attackTimer > 300`: spawns `defendmelee`
-- Defenders are spawned with `level: 1` and target the current room
+- Defenders target the current room
 
 ```javascript
 Room.prototype.spawnDefender = function() {
   if (this.memory.attackTimer > 15) {
     if (this.executeEveryTicks(250)) {
       const role = this.memory.attackTimer > 300 ? 'defendmelee' : 'defendranged';
-      this.checkRoleToSpawn(role, 1, undefined, this.name, 1, this.name);
+      this.checkRoleToSpawn(role, 1, {targetRoom: this.name});
     }
   }
 }
 ```
 
-### 4. Reputation System
+### 4. Notification
+- Every 10 ticks `handleDefence()` checks who attacks
+- Hostile player: sends a mail with `Game.notify`
+- Only Invaders or Source Keepers: debug log (`config.debug.invader`)
+
+### 5. Reputation System
 - Hostile creeps decrease attacker's reputation
 - Damaged creeps track reputation changes
 - Severe attacks trigger retaliatory behavior
@@ -67,30 +72,46 @@ Returns true if any of:
 - Storage energy is low (`storage.isLow()`)
 
 #### `isRampingUp()`
-Returns true if room is in initial setup phase or has `misplacedSpawn` set.
+Returns true if any of:
+- `memory.misplacedSpawn` is set
+- `energyCapacityAvailable` is below `config.room.reviveEnergyCapacity`
+- The room has no own storage
 
 #### `isHealthy()`
 Returns true if:
 - Not struggling
-- Storage energy > `config.room.isHealthyStorageThreshold`
+- Storage energy >= `config.room.isHealthyStorageThreshold`
 
 ### Spawn Loss Recovery
 
-When a room loses all spawns, the recovery process activates:
+The recovery process activates when a struggling room has no spawns or is ramping up:
 
 #### 1. Detection
 ```javascript
 Room.prototype.handleReviveRoom = function(hostiles) {
+  // Runs every config.carryHelpers.ticksUntilHelpCheck ticks, only if isStruggling()
+  this.handleReviveRoomSendCarry();
+
   const spawns = this.findMySpawns();
   if (spawns.length === 0) {
     return this.reviveRoom();
   }
+  if (this.isRampingUp()) {
+    if (hostiles.length > 0) {
+      this.controller.activateSafeMode();
+    }
+    return this.reviveRoom();
+  }
+  this.memory.active = true;
 }
 ```
 
 #### 2. Revival Process (`reviveRoom()`)
 - Runs every `config.revive.nextroomerInterval` ticks
-- Sets room to inactive state
+- Sets an active room to inactive (`setRoomInactive()`), which costs the players with hostile creeps in the room a lot of reputation
+- Still runs the towers and the terminal
+- Stops here if `config.revive.disabled` is set
+- Gives up the room (`clearRoom()`) at RCL 1 with less than 100 ticks to downgrade
 - Calls `reviveMyNow()` to request help from other rooms
 
 #### 3. Helper Room Selection (`reviveMyNow()`)
@@ -98,7 +119,7 @@ Helper rooms are selected based on:
 - Not the same room
 - Not struggling themselves
 - Has spawn capacity (`config.room.nextroomerSpawnIdleThreshold`)
-- Is healthy (unless controller almost downgrading)
+- Is healthy (unless the controller of the struggling room downgrades within `CREEP_LIFE_TIME` ticks)
 - Within `config.nextRoom.maxDistance` linear distance
 - Has valid route to the struggling room
 
@@ -109,9 +130,9 @@ For each valid helper room:
 
 ```javascript
 if (hostileCreep.length > 0) {
-  helperRoom.checkRoleToSpawn('defender', 1, undefined, this.name);
+  helperRoom.checkRoleToSpawn('defender', 1, {targetRoom: this.name});
 }
-helperRoom.checkRoleToSpawn('nextroomer', 1, undefined, this.name);
+helperRoom.checkRoleToSpawn('nextroomer', 1, {targetRoom: this.name});
 ```
 
 ### Nextroomer Role
@@ -137,7 +158,7 @@ Helper rooms also send energy via `carry` creeps:
 Room.prototype.handleReviveRoomSendCarry = function() {
   // Sends carry creeps from healthy rooms within 10 linear distance
   room.checkRoleToSpawn('carry', config.carryHelpers.maxHelpersAmount,
-                        room.storage.id, room.name, undefined, this.name);
+    {targetId: room.storage.id, targetRoom: room.name, base: this.name});
 }
 ```
 
@@ -165,7 +186,9 @@ checkForSafeMode    handleDefence
      ↓
 handleReviveRoom (if struggling)
      ↓
-spawns.length === 0?
+handleReviveRoomSendCarry() → spawn carry helpers
+     ↓
+spawns.length === 0 or isRampingUp()?
      ↓ yes
 reviveRoom()
      ↓
@@ -173,9 +196,7 @@ setRoomInactive()
      ↓
 reviveMyNow() → for each helper room:
      ↓              spawn defender (if hostiles)
-     ↓              spawn nextroomer
-     ↓
-handleReviveRoomSendCarry() → spawn carry helpers
+                    spawn nextroomer
 ```
 
 ## Limitations
@@ -190,8 +211,9 @@ handleReviveRoomSendCarry() → spawn carry helpers
 
 | File | Key Functions | Purpose |
 |------|---------------|---------|
-| `src/prototype_room_my.js` | `handleAttack()` :316, `spawnDefender()` :339, `reviveRoom()` :727, `reviveMyNow()` :675 | Main defense and recovery |
-| `src/role_nextroomer.js` | `settle()` :239, `underSiege()` :145 | Rebuild spawn, handle siege |
+| `src/prototype_room_my.js` | `handleAttack()`, `checkForSafeMode()`, `spawnDefender()`, `reviveRoom()`, `reviveMyNow()` | Main defense and recovery |
+| `src/prototype_room_defense.js` | `handleTower()`, `handleNukeAttack()` | Towers and nukes |
+| `src/role_nextroomer.js` | `settle()`, `underSiege()` | Rebuild spawn, handle siege |
 | `src/role_defendmelee.js` | `action()` | Melee defender behavior |
 | `src/role_defendranged.js` | `action()` | Ranged defender behavior |
 | `src/config.js` | `revive.*`, `myRoom.*` | Configuration values |

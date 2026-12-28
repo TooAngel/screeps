@@ -68,9 +68,9 @@ Room.prototype.spawnKeepers = function() {
             baseRoom: baseRoom.name,
           };
         }
-        const returnValue = (role.size < amount) ? baseRoom.checkRoleToSpawn(role.role, amount, keeper.posId, room.name, undefined, room.memory.base) : false;
+        const returnValue = (role.size < amount) ? baseRoom.checkRoleToSpawn(role.role, amount, {targetId: keeper.posId, targetRoom: room.name, base: room.memory.base}) : false;
         if (!returnValue && (role.size < amount)) {
-          const creepMemory = baseRoom.creepMem(role.role, {targetId: keeper.posId, targetRoom: room.name, level: undefined, base: this.data.base});
+          const creepMemory = baseRoom.creepMem(role.role, {targetId: keeper.posId, targetRoom: room.name, base: this.data.base});
           const inQueue = baseRoom.inQueue(creepMemory);
           const inRoom = baseRoom.inRoom(creepMemory, amount);
           room.log('checkRoleToSpawn', returnValue,
@@ -105,7 +105,7 @@ Room.prototype.checkForWatcher = function() {
   const baseRoom = Game.rooms[this.data.base];
   const watcher = this.findWatcher();
   if (baseRoom && _.size(watcher) < 1) {
-    return baseRoom.checkRoleToSpawn('watcher', 1, undefined, this.name);
+    return baseRoom.checkRoleToSpawn('watcher', 1, {targetRoom: this.name});
   }
   return false;
 };
