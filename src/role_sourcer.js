@@ -116,7 +116,7 @@ function harvest(creep) {
   }
 
   if (returnCode === ERR_NO_BODYPART) {
-    creep.room.checkRoleToSpawn('defender', 2, undefined, creep.room.name);
+    creep.room.checkRoleToSpawn('defender', 2, {targetRoom: creep.room.name});
     creep.respawnMe();
     creep.suicide();
     return false;

@@ -1,7 +1,6 @@
 
 
 const {debugLog} = require('./logging');
-const {splitRoomName} = require('./prototype_room_utils');
 
 /**
  * handleQuests
@@ -16,10 +15,11 @@ function handleQuests() {
     if (!quest.checked && quest.check < Game.time) {
       debugLog('quests', `Spawn quester: ${JSON.stringify(quest)}`);
       Memory.quests[id].checked = true;
-      Game.rooms[quest.origin].checkRoleToSpawn('quester', 1, undefined, quest.room, quest.id, quest.origin);
+      Game.rooms[quest.origin].checkRoleToSpawn('quester', 1, {targetRoom: quest.room, base: quest.origin, additionalMemory: {questId: quest.id}});
     }
 
-    if (quest.end < Game.time) {
+    // The quester decides after `quest.end` if the quest is won or lost
+    if (quest.end + config.quests.timeToJudge < Game.time) {
       debugLog('quests', `handleQuests quest ended: ${JSON.stringify(quest)}`);
       delete Memory.quests[id];
     }
@@ -46,6 +46,10 @@ function checkQuestForAcceptance(transaction) {
     return;
   }
   const quest = getQuest(transaction, data);
+  if (!quest.room) {
+    console.log(`No room found for quest ${JSON.stringify(quest)}`);
+    return false;
+  }
   console.log(`Found quest acceptance on transaction ${JSON.stringify(quest)}`);
 
   Memory.quests[data.id] = quest;
@@ -68,31 +72,36 @@ module.exports.checkQuestForAcceptance = checkQuestForAcceptance;
 /**
  * getQuestRoom
  *
- * Finds a room close by `roomName`
+ * Finds the closest room to `playerRoomName` in which a quest can be solved: A
+ * known room without owner and reservation, which the quester can reach from
+ * `origin` and which is not used by another quest.
  *
- * @param {string} roomName
+ * @param {string} playerRoomName
+ * @param {string} origin
+ * @return {string|undefined}
  */
-function getQuestRoom(roomName) {
-  const parts = splitRoomName(roomName);
-  debugLog('quests', `getQuestRoom parts: ${JSON.stringify(parts)}`);
-  for (let x=-3; x<=3; x++) {
-    const xvalue = x + parseInt(parts[2], 10);
-    const roomName = `${parts[1]}${xvalue}${parts[3]}${parts[4]}`;
-    debugLog('quests', `getQuestRoom roomName: ${roomName}`);
-  }
+function getQuestRoom(playerRoomName, origin) {
+  const usedRooms = Object.values(Memory.quests).map((quest) => quest.room);
+  const roomNames = Object.keys(global.data.rooms).filter((roomName) => {
+    return global.data.rooms[roomName].state === 'Unreserved' &&
+      !usedRooms.includes(roomName) &&
+      Game.map.getRoomLinearDistance(playerRoomName, roomName) <= config.quests.maxDistanceToPlayer &&
+      Game.map.getRoomLinearDistance(origin, roomName) <= config.quests.maxDistanceToOrigin;
+  });
+  debugLog('quests', `getQuestRoom playerRoomName: ${playerRoomName} origin: ${origin} roomNames: ${JSON.stringify(roomNames)}`);
+  return _.sortBy(roomNames, (roomName) => Game.map.getRoomLinearDistance(playerRoomName, roomName))[0];
 }
 
 /**
  * getQuestBuildConstructionSite
  *
- * @param {object} data
- * @param {string} roomName
+ * @param {object} transaction
  * @return {object}
  */
-function getQuestBuildConstructionSite(data, roomName) {
-  debugLog('quests', `getQuestBuildConstructionSite(${JSON.stringify(data)})`);
+function getQuestBuildConstructionSite(transaction) {
+  debugLog('quests', `getQuestBuildConstructionSite(${JSON.stringify(transaction)})`);
   const quest = {};
-  quest.room = getQuestRoom(roomName); // TODO a room needs to be selected where to build the construction sites
+  quest.room = getQuestRoom(transaction.from, transaction.to);
   quest.quest = 'buildcs';
   quest.end = Game.time + 15000;
   quest.check = Game.time + 0;
@@ -115,7 +124,7 @@ function getQuest(transaction, data) {
   };
   info.origin = transaction.to;
 
-  const quest = getQuestBuildConstructionSite(data, transaction.from);
+  const quest = getQuestBuildConstructionSite(transaction);
 
   info.room = quest.room;
   info.quest = quest.quest;

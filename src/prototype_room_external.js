@@ -179,7 +179,7 @@ Room.prototype.handleHostileReservedRoom = function() {
   this.debugLog('attack', `room.handleHostileReservedRoom sending attack creeps from ${nearMyRoomName}`);
   this.data.lastBreakReservationAttempt = Game.time;
   const nearMyRoom = Game.rooms[nearMyRoomName];
-  nearMyRoom.checkRoleToSpawn('attackunreserve', 1, undefined, this.name);
+  nearMyRoom.checkRoleToSpawn('attackunreserve', 1, {targetRoom: this.name});
 };
 
 Room.prototype.checkIfRoomIsBlocked = function() {
@@ -579,19 +579,16 @@ Room.prototype.checkAndSpawnReserver = function() {
   if (this.checkBlockedPath()) {
     if (this.executeEveryTicks(config.creep.structurerInterval)) {
       this.log('Call structurer from ' + baseRoom.name);
-      baseRoom.checkRoleToSpawn('structurer', 1, undefined, this.name);
+      baseRoom.checkRoleToSpawn('structurer', 1, {targetRoom: this.name});
       return;
     }
   }
 
   this.debugLog('reserver', `Spawning creeps from ${baseRoom.name}`);
   // TODO this should be handled in the reserver role
-  if (baseRoom.getEnergyCapacityAvailable() >= 2 * (BODYPART_COST.claim + BODYPART_COST.move)) {
+  if (baseRoom.getEnergyCapacityAvailable() >= BODYPART_COST.claim + BODYPART_COST.move) {
     this.debugLog('reserver', `Spawning reserver from ${baseRoom.name}`);
-    baseRoom.checkRoleToSpawn('reserver', 1, this.controller.id, this.name, 2);
-  } else if (baseRoom.getEnergyCapacityAvailable() >= BODYPART_COST.claim + BODYPART_COST.move) {
-    this.debugLog('reserver', `Spawning reserver from ${baseRoom.name}`);
-    baseRoom.checkRoleToSpawn('reserver', 1, this.controller.id, this.name, 1);
+    baseRoom.checkRoleToSpawn('reserver', 1, {targetId: this.controller.id, targetRoom: this.name});
   }
 };
 
@@ -611,7 +608,7 @@ Room.prototype.checkSourcer = function() {
   for (const source of sources) {
     if (!checkSourcerMatch(sourcers, source.id)) {
       if (this.data.reservation) {
-        Game.rooms[this.data.reservation.base].checkRoleToSpawn('sourcer', 1, source.id, source.pos.roomName);
+        Game.rooms[this.data.reservation.base].checkRoleToSpawn('sourcer', 1, {targetId: source.id, targetRoom: source.pos.roomName});
       }
     }
   }

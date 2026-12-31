@@ -34,6 +34,9 @@ global.config = {
     endTime: 10000,
     signControllerPercentage: 0.1,
     checkInterval: 100,
+    maxDistanceToPlayer: 3,
+    maxDistanceToOrigin: 10,
+    timeToJudge: 100, // ticks the quester has after the end to check the result
   },
 
   controller: {

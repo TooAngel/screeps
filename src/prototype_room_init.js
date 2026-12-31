@@ -1,7 +1,10 @@
 'use strict';
 
 // TODO this does not need to be on the Room object
-Room.prototype.setPosition = function(type, pos, value = config.layout.structureAvoid, positionType = 'structure', firstStructure = false) {
+Room.prototype.setPosition = function(type, pos, settings = {}) {
+  const value = settings.value !== undefined ? settings.value : config.layout.structureAvoid;
+  const positionType = settings.positionType || 'structure';
+  const firstStructure = settings.firstStructure || false;
   this.debugLog('baseBuilding', `Increasing ${pos} ${type} ${positionType} with ${value}`);
 
   // New implementation
@@ -23,7 +26,7 @@ Room.prototype.setPosition = function(type, pos, value = config.layout.structure
 Room.prototype.initSetController = function() {
   if (this.controller) {
     const upgraderPos = this.controller.pos.getBestNearPosition({ignorePositions: true, ignorePath: true});
-    this.setPosition(this.controller.id, upgraderPos, config.layout.creepAvoid, 'creep', false);
+    this.setPosition(this.controller.id, upgraderPos, {value: config.layout.creepAvoid, positionType: 'creep'});
   }
 };
 
@@ -35,7 +38,7 @@ Room.prototype.initSetSources = function() {
       this.log(`initSetSources, can't find position ${JSON.stringify(source.pos)}`);
       continue;
     }
-    this.setPosition(source.id, sourcer, config.layout.creepAvoid, 'creep');
+    this.setPosition(source.id, sourcer, {value: config.layout.creepAvoid, positionType: 'creep'});
     this.setPosition(STRUCTURE_LINK, sourcer.getFirstNearPosition());
   }
 };
@@ -45,8 +48,8 @@ Room.prototype.initSetMinerals = function() {
   for (const mineral of minerals) {
     // const extractor = mineral.pos.getFirstNearPosition();
     const extractor = mineral.pos.getBestNearPosition();
-    this.setPosition(mineral.id, extractor, config.layout.creepAvoid, 'creep');
-    this.setPosition(STRUCTURE_EXTRACTOR, mineral.pos, config.layout.structureAvoid);
+    this.setPosition(mineral.id, extractor, {value: config.layout.creepAvoid, positionType: 'creep'});
+    this.setPosition(STRUCTURE_EXTRACTOR, mineral.pos, {value: config.layout.structureAvoid});
   }
 };
 
@@ -72,7 +75,7 @@ Room.prototype.initSetStorageAndPathStart = function() {
 
 Room.prototype.setFillerArea = function(storagePos, route) {
   const fillerPos = storagePos.getBestNearPosition();
-  this.setPosition('filler', fillerPos, config.layout.creepAvoid, 'creep');
+  this.setPosition('filler', fillerPos, {value: config.layout.creepAvoid, positionType: 'creep'});
   this.debugLog('baseBuilding', `Filler position ${fillerPos} costMatrix value before path ${this.data.costMatrix.get(fillerPos.x, fillerPos.y)}`);
 
   const pathFiller = this.getPath(route, 0, 'pathStart', 'filler', true);
@@ -86,7 +89,7 @@ Room.prototype.setFillerArea = function(storagePos, route) {
   }
 
   const linkStoragePos = fillerNearPositions.shift();
-  this.setPosition(STRUCTURE_LINK, linkStoragePos, config.layout.structureAvoid, 'structure', true);
+  this.setPosition(STRUCTURE_LINK, linkStoragePos, {value: config.layout.structureAvoid, firstStructure: true});
 
   try {
     this.setPosition(STRUCTURE_POWER_SPAWN, fillerNearPositions.shift());
@@ -199,7 +202,7 @@ Room.prototype.checkPositions = function() {
 };
 
 Room.prototype.setExtensionPos = function(structurePos, pathI) {
-  this.setPosition('extension', structurePos, config.layout.structureAvoid);
+  this.setPosition('extension', structurePos, {value: config.layout.structureAvoid});
   if (!this.data.positions.pathEndLevel) {
     this.data.positions.pathEndLevel = [0];
   }
@@ -216,7 +219,7 @@ Room.prototype.areEnergyStructuresPlaced = function() {
 Room.prototype.setPositionAux = function(structurePos) {
   for (const type of [STRUCTURE_TOWER, STRUCTURE_NUKER, STRUCTURE_OBSERVER, STRUCTURE_LINK, STRUCTURE_FACTORY]) {
     if ((this.data.positions.structure[type] || []).length < CONTROLLER_STRUCTURES[type][8]) {
-      this.setPosition(type, structurePos, config.layout.structureAvoid);
+      this.setPosition(type, structurePos, {value: config.layout.structureAvoid});
       return true;
     }
   }
@@ -225,7 +228,7 @@ Room.prototype.setPositionAux = function(structurePos) {
 
 Room.prototype.setStructuresIteratePos = function(structurePos, pathI, path) {
   if (structurePos.setSpawn(path, pathI)) {
-    this.setPosition('spawn', structurePos, config.layout.structureAvoid);
+    this.setPosition('spawn', structurePos, {value: config.layout.structureAvoid});
     return true;
   }
   if (structurePos.setExtension()) {

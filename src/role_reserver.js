@@ -76,7 +76,7 @@ function callStructurer(creep) {
   const resourceStructures = creep.room.findDestructibleStructures();
   if (resourceStructures.length > 0) {
     creep.log('Call structurer from ' + creep.memory.base + ' because of ' + resourceStructures[0].structureType);
-    Game.rooms[creep.memory.base].checkRoleToSpawn('structurer', 1, undefined, creep.room.name);
+    Game.rooms[creep.memory.base].checkRoleToSpawn('structurer', 1, {targetRoom: creep.room.name});
   }
 }
 

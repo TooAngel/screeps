@@ -329,8 +329,8 @@ Room.prototype.handleAttackTimer = function(hostiles) {
 Room.prototype.checkForSafeMode = function() {
   if (this.memory.attackTimer > 100) {
     // TODO better metric for SafeMode
-    const enemies = this.findOtherPlayerCreeps();
-    if (enemies > 0) {
+    const enemies = this.findOtherPlayerCreeps().filter((creep) => !isFriend(creep.owner.username));
+    if (enemies.length > 0) {
       this.controller.activateSafeMode();
     }
   }
@@ -340,7 +340,7 @@ Room.prototype.spawnDefender = function() {
   if (this.memory.attackTimer > 15) {
     if (this.executeEveryTicks(250)) {
       const role = this.memory.attackTimer > 300 ? 'defendmelee' : 'defendranged';
-      this.checkRoleToSpawn(role, 1, undefined, this.name, 1, this.name);
+      this.checkRoleToSpawn(role, 1, {targetRoom: this.name});
     }
   }
 };
@@ -352,14 +352,14 @@ Room.prototype.handleDefence = function(hostiles) {
 
   this.spawnDefender();
 
-  // TODO when another player attacks and there are invades `hostiles[0]` would be the wrong check
-  if (global.config.maliciousNpcUsernames.includes(hostiles[0].owner.username)) {
-    if (this.executeEveryTicks(10)) {
-      this.debugLog('invader', 'Under attack from ' + hostiles[0].owner.username);
-    }
-    if (!isFriend(hostiles[0].owner.username)) {
-      Game.notify(this.name + ' Under attack from ' + hostiles[0].owner.username + ' at ' + Game.time);
-    }
+  if (!this.executeEveryTicks(10)) {
+    return;
+  }
+  const player = hostiles.find((creep) => !global.config.maliciousNpcUsernames.includes(creep.owner.username));
+  if (player) {
+    Game.notify(`${this.name} Under attack from ${player.owner.username} at ${Game.time}`);
+  } else {
+    this.debugLog('invader', `Under attack from ${hostiles[0].owner.username}`);
   }
 };
 
@@ -381,7 +381,7 @@ Room.prototype.handleReviveRoomQueueCarry = function(myRoomName) {
     return;
   }
   this.log(`---!!! ${room.name} send energy to ${this.name} !!!---`);
-  room.checkRoleToSpawn('carry', config.carryHelpers.maxHelpersAmount, room.storage.id, room.name, undefined, this.name);
+  room.checkRoleToSpawn('carry', config.carryHelpers.maxHelpersAmount, {targetId: room.storage.id, targetRoom: room.name, base: this.name});
 };
 
 Room.prototype.handleReviveRoomSendCarry = function() {
@@ -489,7 +489,7 @@ Room.prototype.checkForExtractor = function() {
     const amount = this.terminal.store[minerals[0].mineralType] || 0;
     if (amount < config.mineral.storage) {
       const targetId = minerals[0].id;
-      this.checkRoleToSpawn('extractor', 1, targetId, this.name);
+      this.checkRoleToSpawn('extractor', 1, {targetId: targetId, targetRoom: this.name});
     }
   }
 };
@@ -603,11 +603,11 @@ Room.prototype.executeRoomCheckBasicCreeps = function() {
   this.checkAndSpawnSourcer();
 
   if (this.controller.level >= 4 && this.storage && this.storage.my) {
-    this.checkRoleToSpawn('storagefiller', 1, 'filler');
+    this.checkRoleToSpawn('storagefiller', 1, {targetId: 'filler'});
   }
   if (this.storage && this.storage.my && this.storage.store.energy > config.room.upgraderMinStorage && !this.memory.misplacedSpawn) {
     if (!Memory.trapped || !Memory.trapped.isTrapped) {
-      this.checkRoleToSpawn('upgrader', 1, this.controller.id);
+      this.checkRoleToSpawn('upgrader', 1, {targetId: this.controller.id});
     }
   }
 };
@@ -687,9 +687,9 @@ Room.prototype.reviveMyNow = function() {
     const hostileCreep = this.findEnemies();
     if (hostileCreep.length > 0) {
       this.debugLog('revive', `Send defender from ${helperRoomName}`);
-      helperRoom.checkRoleToSpawn('defender', 1, undefined, this.name);
+      helperRoom.checkRoleToSpawn('defender', 1, {targetRoom: this.name});
     }
-    helperRoom.checkRoleToSpawn('nextroomer', 1, undefined, this.name);
+    helperRoom.checkRoleToSpawn('nextroomer', 1, {targetRoom: this.name});
     this.debugLog('revive', `Send nextroomer from ${helperRoomName}`);
   }
 };
